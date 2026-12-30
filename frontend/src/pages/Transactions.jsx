@@ -407,7 +407,7 @@ export default function Transactions() {
   // Live suggestions while typing: show matching products under the scan bar.
   useEffect(() => {
     const q = scanInput.trim()
-    if (!modalOpen || q.length < 2) { setScanResults([]); setScanSearching(false); return undefined }
+    if (!modalOpen || q.length < 1) { setScanResults([]); setScanSearching(false); return undefined }
     setScanSearching(true)
     let cancelled = false
     const t = setTimeout(async () => {
@@ -1374,7 +1374,7 @@ body { margin: 0; font-family: 'Segoe UI', Roboto, 'Kantumruy Pro', 'Noto Sans K
                   <Camera size={16} />
                 </button>
               </div>
-              {scanInput.trim().length >= 2 && (scanResults.length > 0 || !scanSearching) && (
+              {scanInput.trim().length >= 1 && (scanResults.length > 0 || !scanSearching) && (
                 <div className="scan-suggest">
                   {scanResults.length === 0
                     ? <div className="scan-suggest-empty">No products match “{scanInput.trim()}”</div>
