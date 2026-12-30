@@ -1,7 +1,10 @@
 import axios from 'axios'
 
+// BASE_URL is '/' in dev and '/ctkpart/' in the production build.
+const BASE = import.meta.env.BASE_URL
+
 const api = axios.create({
-  baseURL: '/api',
+  baseURL: `${BASE}api`,
 })
 
 api.interceptors.request.use((config) => {
@@ -21,17 +24,17 @@ api.interceptors.response.use(
       const refresh = localStorage.getItem('refresh_token')
       if (refresh) {
         try {
-          const { data } = await axios.post('/api/auth/refresh/', { refresh })
+          const { data } = await axios.post(`${BASE}api/auth/refresh/`, { refresh })
           localStorage.setItem('access_token', data.access)
           original.headers.Authorization = `Bearer ${data.access}`
           return api(original)
         } catch (e) {
           localStorage.clear()
-          window.location.href = '/login'
+          window.location.href = `${BASE}login`
         }
       } else {
         localStorage.clear()
-        window.location.href = '/login'
+        window.location.href = `${BASE}login`
       }
     }
     return Promise.reject(error)

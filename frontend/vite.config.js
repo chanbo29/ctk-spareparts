@@ -1,7 +1,9 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
-export default defineConfig({
+// The production build lives under /ctkpart/ (http://SERVER/ctkpart); local dev stays at /.
+export default defineConfig(({ command }) => ({
+  base: command === 'build' ? '/ctkpart/' : '/',
   plugins: [react()],
   server: {
     host: '0.0.0.0',
@@ -13,4 +15,4 @@ export default defineConfig({
       },
     },
   },
-})
+}))
