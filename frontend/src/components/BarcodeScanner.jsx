@@ -299,6 +299,9 @@ export default function BarcodeScanner({ open, onClose, onScan, title = 'Scan ba
         .bcs-feedback.ok { background: rgba(30,158,87,.95); }
         .bcs-feedback.bad { background: rgba(224,69,58,.95); }
         .bcs-feedback span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .bcs-inline-feedback { display: flex; align-items: center; gap: 8px; margin: 12px 16px 0; padding: 10px 12px; border-radius: 12px; font-size: 13px; font-weight: 600; color: #fff; }
+        .bcs-inline-feedback.ok { background: #1E9E57; }
+        .bcs-inline-feedback.bad { background: #E0453A; }
         .bcs-photo-row { padding: 12px 16px 0; }
         .bcs-photo-btn { width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; border: 1.5px solid var(--bcs-accent); background: #fff; color: var(--bcs-accent); font-weight: 700; font-size: 13.5px; padding: 11px; border-radius: 10px; cursor: pointer; font-family: inherit; }
         .bcs-photo-btn:disabled { opacity: .6; cursor: default; }
@@ -317,14 +320,24 @@ export default function BarcodeScanner({ open, onClose, onScan, title = 'Scan ba
           <div className="bcs-head-icon" style={{ background: accent }}><Camera size={17} /></div>
           <div className="bcs-head-text">
             <h3>{title}</h3>
-            <p>{continuous ? 'Keep scanning — each code is added automatically' : 'Point the camera at the barcode'}</p>
+            <p>{status === 'error' ? 'Take a photo of the barcode, or type it' : continuous ? 'Keep scanning — each code is added automatically' : 'Point the camera at the barcode'}</p>
           </div>
-          <button type="button" className="bcs-icon-btn" onClick={() => setFacing((f) => (f === 'environment' ? 'user' : 'environment'))} title="Switch camera">
-            <RefreshCw size={15} />
-          </button>
+          {status !== 'error' && (
+            <button type="button" className="bcs-icon-btn" onClick={() => setFacing((f) => (f === 'environment' ? 'user' : 'environment'))} title="Switch camera">
+              <RefreshCw size={15} />
+            </button>
+          )}
           <button type="button" className="bcs-icon-btn" onClick={onClose} title="Close"><X size={16} /></button>
         </div>
 
+        {status === 'error' ? (
+          feedback && (
+            <div className={`bcs-inline-feedback ${feedback.ok === false ? 'bad' : 'ok'}`}>
+              {feedback.ok === false ? <AlertCircle size={17} /> : <CheckCircle2 size={17} />}
+              <span>{feedback.message}</span>
+            </div>
+          )
+        ) : (
         <div className="bcs-view">
           <video ref={videoRef} playsInline muted autoPlay />
           {status === 'scanning' && (
@@ -336,13 +349,6 @@ export default function BarcodeScanner({ open, onClose, onScan, title = 'Scan ba
           {status === 'starting' && (
             <div className="bcs-overlay"><Loader2 size={26} className="bcs-spin" /><div>Starting camera…<br />Allow camera access if your browser asks.</div></div>
           )}
-          {status === 'error' && (
-            <div className="bcs-overlay">
-              <AlertCircle size={28} />
-              <div>{error}</div>
-              <div style={{ fontSize: 12.5, opacity: .85 }}>Use “Take a photo of the barcode” below, or type the code.</div>
-            </div>
-          )}
           {feedback && (
             <div className={`bcs-feedback ${feedback.ok === false ? 'bad' : 'ok'}`}>
               {feedback.ok === false ? <AlertCircle size={17} /> : <CheckCircle2 size={17} />}
@@ -350,6 +356,7 @@ export default function BarcodeScanner({ open, onClose, onScan, title = 'Scan ba
             </div>
           )}
         </div>
+        )}
 
         <input ref={photoRef} type="file" accept="image/*" capture="environment" onChange={onPhoto} style={{ display: 'none' }} />
         <div className="bcs-photo-row">
