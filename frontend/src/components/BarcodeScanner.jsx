@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { X, Camera, CheckCircle2, AlertCircle, Loader2, RefreshCw, Keyboard } from 'lucide-react'
+import { X, Camera, CheckCircle2, AlertCircle, Loader2, RefreshCw, Keyboard, ImagePlus } from 'lucide-react'
 
 const WANTED_FORMATS = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'code_93', 'itf', 'codabar', 'qr_code']
 
@@ -21,6 +21,64 @@ function beep() {
     osc.onended = () => ctx.close()
   } catch { /* sound is optional */ }
   try { navigator.vibrate?.(50) } catch { /* optional */ }
+}
+
+/** Read a barcode out of a photo (works on plain http:// pages, where the live camera is blocked). */
+async function decodePhoto(file) {
+  const url = URL.createObjectURL(file)
+  try {
+    const img = await new Promise((resolve, reject) => {
+      const im = new Image()
+      im.onload = () => resolve(im)
+      im.onerror = () => reject(new Error('Could not open the photo.'))
+      im.src = url
+    })
+    // Phone photos are huge; try a few sizes because decoders prefer different scales.
+    const tries = [[1600, 0], [1000, 0], [2400, 0], [1600, 90], [1000, 90]] // [longest side, rotation]
+    for (const [maxSide, rotate] of tries) {
+      const scale = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight))
+      const w = Math.round(img.naturalWidth * scale)
+      const h = Math.round(img.naturalHeight * scale)
+      const canvas = document.createElement('canvas')
+      const ctx = canvas.getContext('2d')
+      if (rotate === 90) {
+        canvas.width = h
+        canvas.height = w
+        ctx.translate(h, 0)
+        ctx.rotate(Math.PI / 2)
+      } else {
+        canvas.width = w
+        canvas.height = h
+      }
+      ctx.drawImage(img, 0, 0, w, h)
+
+      if ('BarcodeDetector' in window) {
+        try {
+          const detector = new window.BarcodeDetector()
+          const found = await detector.detect(canvas)
+          if (found.length) return found[0].rawValue
+        } catch { /* fall through to the JS decoder */ }
+      }
+      try {
+        const [{ BrowserMultiFormatReader }, { DecodeHintType, BarcodeFormat }] = await Promise.all([
+          import('@zxing/browser'),
+          import('@zxing/library'),
+        ])
+        const hints = new Map()
+        hints.set(DecodeHintType.POSSIBLE_FORMATS, [
+          BarcodeFormat.EAN_13, BarcodeFormat.EAN_8, BarcodeFormat.UPC_A, BarcodeFormat.UPC_E,
+          BarcodeFormat.CODE_128, BarcodeFormat.CODE_39, BarcodeFormat.CODE_93, BarcodeFormat.ITF,
+          BarcodeFormat.CODABAR, BarcodeFormat.QR_CODE,
+        ])
+        hints.set(DecodeHintType.TRY_HARDER, true)
+        const result = new BrowserMultiFormatReader(hints).decodeFromCanvas(canvas)
+        if (result) return result.getText()
+      } catch { /* not found at this size, try the next one */ }
+    }
+    return null
+  } finally {
+    URL.revokeObjectURL(url)
+  }
 }
 
 function explain(err) {
@@ -62,6 +120,8 @@ export default function BarcodeScanner({ open, onClose, onScan, title = 'Scan ba
   const [facing, setFacing] = useState('environment')
   const [feedback, setFeedback] = useState(null)
   const [manual, setManual] = useState('')
+  const [reading, setReading] = useState(false)
+  const photoRef = useRef(null)
 
   const showFeedback = (fb) => {
     setFeedback(fb)
@@ -173,6 +233,22 @@ export default function BarcodeScanner({ open, onClose, onScan, title = 'Scan ba
     }
   }, [open, facing])
 
+  const onPhoto = async (e) => {
+    const file = e.target.files?.[0]
+    e.target.value = '' // lets the same photo be chosen again
+    if (!file) return
+    setReading(true)
+    try {
+      const code = await decodePhoto(file)
+      if (code) await handleCode(code, { force: true })
+      else showFeedback({ ok: false, message: "Couldn't read a barcode in that photo. Get closer, keep it flat and sharp, then try again." })
+    } catch (err) {
+      showFeedback({ ok: false, message: err?.message || "Couldn't read that photo." })
+    } finally {
+      setReading(false)
+    }
+  }
+
   useEffect(() => {
     if (!open) return undefined
     const onKey = (e) => { if (e.key === 'Escape') onCloseRef.current() }
@@ -223,6 +299,10 @@ export default function BarcodeScanner({ open, onClose, onScan, title = 'Scan ba
         .bcs-feedback.ok { background: rgba(30,158,87,.95); }
         .bcs-feedback.bad { background: rgba(224,69,58,.95); }
         .bcs-feedback span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .bcs-photo-row { padding: 12px 16px 0; }
+        .bcs-photo-btn { width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; border: 1.5px solid var(--bcs-accent); background: #fff; color: var(--bcs-accent); font-weight: 700; font-size: 13.5px; padding: 11px; border-radius: 10px; cursor: pointer; font-family: inherit; }
+        .bcs-photo-btn:disabled { opacity: .6; cursor: default; }
+        .bcs-retry:disabled { opacity: .6; }
         .bcs-manual { padding: 14px 16px 16px; }
         .bcs-manual label { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #8a90a6; margin-bottom: 7px; font-weight: 600; }
         .bcs-manual-row { display: flex; gap: 8px; }
@@ -260,7 +340,7 @@ export default function BarcodeScanner({ open, onClose, onScan, title = 'Scan ba
             <div className="bcs-overlay">
               <AlertCircle size={28} />
               <div>{error}</div>
-              <div style={{ fontSize: 12, opacity: .8 }}>You can still type the barcode below.</div>
+              <div style={{ fontSize: 12.5, opacity: .85 }}>Use “Take a photo of the barcode” below, or type the code.</div>
             </div>
           )}
           {feedback && (
@@ -269,6 +349,14 @@ export default function BarcodeScanner({ open, onClose, onScan, title = 'Scan ba
               <span>{feedback.message}</span>
             </div>
           )}
+        </div>
+
+        <input ref={photoRef} type="file" accept="image/*" capture="environment" onChange={onPhoto} style={{ display: 'none' }} />
+        <div className="bcs-photo-row">
+          <button type="button" className="bcs-photo-btn" onClick={() => photoRef.current?.click()} disabled={reading}>
+            {reading ? <Loader2 size={15} className="bcs-spin" /> : <ImagePlus size={15} />}
+            {reading ? 'Reading photo…' : 'Take a photo of the barcode'}
+          </button>
         </div>
 
         <form className="bcs-manual" onSubmit={submitManual}>
