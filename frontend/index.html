@@ -5,7 +5,13 @@
     <link rel="icon" href="/favicon.ico" sizes="any" />
     <link rel="icon" type="image/png" sizes="32x32" href="/icon-32.png" />
     <link rel="apple-touch-icon" href="/icon-180.png" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <style>
+      /* No zooming: stops double-tap zoom and the auto-zoom iOS does when focusing a small input. */
+      html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; touch-action: manipulation; }
+      body { overflow-x: hidden; }
+      @media (max-width: 900px) { input, select, textarea { font-size: 16px !important; } }
+    </style>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;500;600;700&display=swap" rel="stylesheet" />

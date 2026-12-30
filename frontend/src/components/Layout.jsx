@@ -50,6 +50,9 @@ body { margin: 0; font-family: 'Segoe UI', Roboto, 'Kantumruy Pro', 'Noto Sans K
   /* 16px inputs stop iOS Safari from zooming the page when a field is focused */
   input, select, textarea { font-size: 16px !important; }
   button { touch-action: manipulation; }
+  /* cards must never be wider than the screen (they had min-width: 320px) */
+  .panel, .table-panel { min-width: 0 !important; max-width: 100%; }
+  .app-main, .app-main > * { min-width: 0; }
   .app-main { padding-bottom: max(16px, env(safe-area-inset-bottom)); }
   /* page title row: stack title and actions, let actions wrap full width */
   .topbar { flex-direction: column; align-items: stretch !important; gap: 12px; }
